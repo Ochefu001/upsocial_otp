@@ -164,16 +164,20 @@
 
 <script>
   // Fires the TikTok ClickButton event, then opens Upsocial.
+  // Waits until the pixel script has loaded and had time to send the event,
+  // so the tap is not lost when the page changes. Never waits more than 2.5s.
   document.querySelectorAll('.js-cta').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       var href = this.href, gone = false;
       function go() { if (!gone) { gone = true; window.location.href = href; } }
+      if (!window.ttq) return;
+      e.preventDefault();
+      setTimeout(go, 2500);
       try {
-        if (window.ttq) {
-          e.preventDefault();
+        ttq.ready(function () {
           ttq.track('ClickButton', { content_name: 'Get a number', content_type: 'product' });
-          setTimeout(go, 400);
-        }
+          setTimeout(go, 1000);
+        });
       } catch (err) { go(); }
     });
   });
