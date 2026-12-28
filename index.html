@@ -105,6 +105,16 @@
                background:var(--brand); color:#fff; font-style:normal; font-weight:800; font-size:18px; }
   .welcome b { display:block; color:var(--ink); font-size:16px; }
   .welcome span { font-size:14px; line-height:1.4; }
+
+  /* Open-in-browser sheet (TikTok and other in-app browsers) */
+  .sheet-bg { position:fixed; inset:0; background:rgba(15,31,21,0.45); display:none; align-items:flex-end; justify-content:center; z-index:50; }
+  .sheet-bg.show { display:flex; }
+  .sheet { width:100%; max-width:460px; background:#fff; border-radius:26px 26px 0 0; padding:24px 22px calc(22px + env(safe-area-inset-bottom)); }
+  .sheet h3 { color:var(--ink); font-weight:800; font-size:22px; line-height:1.2; }
+  .sheet p { font-size:16px; line-height:1.5; margin-top:10px; }
+  .sheet ol { margin:14px 0 0 20px; color:var(--ink); font-size:16px; line-height:1.6; font-weight:600; }
+  .sheet .cta { display:block; text-align:center; margin-top:18px; border:0; width:100%; font-family:inherit; cursor:pointer; }
+  .sheet .alt { display:block; text-align:center; margin-top:14px; color:var(--green); font-weight:700; font-size:15px; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -162,16 +172,64 @@
 
 <div class="sticky"><a class="cta js-cta" href="https://upsocial.com.ng/?start=number">Get a number now</a></div>
 
+
+<div class="sheet-bg" id="openSheet" role="dialog" aria-modal="true" aria-labelledby="openTitle">
+  <div class="sheet">
+    <h3 id="openTitle">Open in your browser to sign up with Google</h3>
+    <p>Google sign-up doesn't work inside TikTok. Open this page in Chrome or Safari first:</p>
+    <ol>
+      <li>Tap <b>&#8943;</b> at the top right</li>
+      <li>Tap <b>Open in browser</b></li>
+    </ol>
+    <button class="cta" type="button" id="copyLink">Copy link</button>
+    <a class="alt" id="stayHere" href="https://upsocial.com.ng/?start=number">Continue here instead</a>
+  </div>
+</div>
+
 <script>
   // Fires the TikTok ClickButton event, then opens Upsocial.
-  // Waits until the pixel script has loaded and had time to send the event,
-  // so the tap is not lost when the page changes. Never waits more than 2.5s.
+  // Inside TikTok's (or another app's) built-in browser, Google sign-up fails,
+  // so we try to hand the visitor to their real browser instead.
+  var ua = navigator.userAgent || '';
+  var inApp = /TikTok|musical_ly|Bytedance|trill_|FBAN|FBAV|Instagram|Snapchat|Line\//i.test(ua)
+    || /[?&]preview=tiktok/.test(location.search); // add ?preview=tiktok to see the sheet
+  var isAndroid = /Android/i.test(ua);
+  var sheet = document.getElementById('openSheet');
+
+  function showSheet() { sheet.classList.add('show'); }
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.classList.remove('show'); });
+
+  document.getElementById('copyLink').addEventListener('click', function () {
+    var link = 'https://upsocial.com.ng/?start=number', btn = this;
+    function done() { btn.textContent = 'Link copied. Paste it in Chrome or Safari'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = link; document.body.appendChild(t);
+      t.select(); try { document.execCommand('copy'); done(); } catch (err) {} document.body.removeChild(t);
+    }
+  });
+
+  function leave(href) {
+    if (!inApp) { window.location.href = href; return; }
+    if (isAndroid) {
+      // Ask Android to open the link in Chrome. If nothing happens, show the help sheet.
+      var u = href.replace(/^https:\/\//, '');
+      window.location.href = 'intent://' + u + '#Intent;scheme=https;package=com.android.chrome;end';
+      setTimeout(function () { if (document.visibilityState === 'visible') showSheet(); }, 1500);
+    } else {
+      showSheet();
+    }
+  }
+
   document.querySelectorAll('.js-cta').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       var href = this.href, gone = false;
-      function go() { if (!gone) { gone = true; window.location.href = href; } }
-      if (!window.ttq) return;
+      function go() { if (!gone) { gone = true; leave(href); } }
       e.preventDefault();
+      if (!window.ttq) { go(); return; }
+      // Waits until the pixel has loaded and sent the event (never more than 2.5s).
       setTimeout(go, 2500);
       try {
         ttq.ready(function () {
