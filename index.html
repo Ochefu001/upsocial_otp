@@ -223,20 +223,31 @@
     }
   }
 
+  // ?debug=1 shows what the pixel is doing and keeps you on the page after a tap.
+  var debug = /[?&]debug=1/.test(location.search), dbg;
+  function log(msg) {
+    if (!debug) return;
+    if (!dbg) { dbg = document.createElement('div');
+      dbg.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99;background:#0f1f15;color:#fff;font:13px/1.4 monospace;padding:8px 12px';
+      document.body.appendChild(dbg); }
+    dbg.innerHTML += msg + '<br>';
+  }
+  if (debug && window.ttq && ttq.ready) ttq.ready(function () { log('pixel ready'); });
+
   document.querySelectorAll('.js-cta').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       var href = this.href, gone = false;
-      function go() { if (!gone) { gone = true; leave(href); } }
+      function go() { if (!gone) { gone = true; if (debug) { log('would open ' + href); return; } leave(href); } }
       e.preventDefault();
-      if (!window.ttq) { go(); return; }
-      // Waits until the pixel has loaded and sent the event (never more than 2.5s).
-      setTimeout(go, 2500);
+      // Send the tap straight away. If the pixel is still loading, it keeps the
+      // event in its queue and sends it as soon as it loads. Then give it 1.5s.
       try {
-        ttq.ready(function () {
+        if (window.ttq) {
           ttq.track('ClickButton', { content_name: 'Get a number', content_type: 'product' });
-          setTimeout(go, 1000);
-        });
-      } catch (err) { go(); }
+          log('ClickButton sent');
+        }
+      } catch (err) { log('error: ' + err.message); }
+      setTimeout(go, 1500);
     });
   });
 </script>
