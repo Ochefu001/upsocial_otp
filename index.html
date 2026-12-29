@@ -106,6 +106,16 @@
   .welcome b { display:block; color:var(--ink); font-size:16px; }
   .welcome span { font-size:14px; line-height:1.4; }
 
+  /* Android in TikTok: help sheet to open Upsocial in the phone's own browser */
+  .sheet-bg { position:fixed; inset:0; background:rgba(15,31,21,0.55); display:none; align-items:flex-end; z-index:50; }
+  .sheet-bg.show { display:flex; }
+  .sheet { width:100%; max-width:460px; margin:0 auto; background:#fff; border-radius:26px 26px 0 0;
+           padding:24px 22px calc(24px + env(safe-area-inset-bottom)); }
+  .sheet h3 { color:var(--ink); font-size:22px; line-height:1.2; font-weight:800; }
+  .sheet p { font-size:16px; line-height:1.5; margin-top:8px; }
+  .sheet ol { margin:14px 0 18px 20px; color:var(--ink); font-size:16px; line-height:1.8; }
+  .sheet .cta { display:block; width:100%; border:0; text-align:center; font-family:inherit; cursor:pointer; }
+  .sheet .alt { display:block; text-align:center; margin-top:14px; color:var(--text); font-size:15px; font-weight:600; }
 </style>
 </head>
 <body>
@@ -165,10 +175,34 @@
 
 
 
+<div class="sheet-bg" id="openSheet" role="dialog" aria-modal="true" aria-labelledby="openTitle">
+  <div class="sheet">
+    <h3 id="openTitle">Open Upsocial in your browser</h3>
+    <p>Sign-up works best in Chrome or your phone's own browser, not inside TikTok.</p>
+    <ol>
+      <li>Tap <b>&#8943;</b> at the top right</li>
+      <li>Tap <b>Open in browser</b></li>
+    </ol>
+    <button class="cta" type="button" id="copyLink">Copy link</button>
+    <a class="alt" id="stayHere" href="https://upsocial.com.ng/?start=number">Continue here instead</a>
+  </div>
+</div>
+
 <script>
-  // Fires the TikTok ClickButton event, then opens Upsocial in the same browser.
+  // Every tap sends the TikTok ClickButton event, then opens Upsocial.
+  // Android inside TikTok's built-in browser: asks Android to open Upsocial in the
+  // phone's default browser. If the phone stays on this page, a sheet shows how
+  // to tap ... then Open in browser. iPhone and normal browsers: same browser.
   // ?debug=1 shows what happens and keeps you on the page after a tap.
-  var debug = /[?&]debug=1/.test(location.search), dbg;
+  // ?preview=android acts as if the page is open in TikTok on Android.
+  var ua = navigator.userAgent || '', q = location.search;
+  var preview = /[?&]preview=android/.test(q);
+  var inTikTok = /TikTok|musical_ly|Bytedance|trill_/i.test(ua) || preview;
+  var isAndroid = /Android/i.test(ua) || preview;
+  var debug = /[?&]debug=1/.test(q), dbg;
+  var target = 'https://upsocial.com.ng/?start=number';
+  var sheet = document.getElementById('openSheet');
+
   function log(msg) {
     if (!debug) return;
     if (!dbg) { dbg = document.createElement('div');
@@ -176,21 +210,45 @@
       document.body.appendChild(dbg); }
     dbg.innerHTML += msg + '<br>';
   }
+  log('TikTok: ' + inTikTok + ', Android: ' + isAndroid);
+
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.classList.remove('show'); });
+  document.getElementById('copyLink').addEventListener('click', function () {
+    var btn = this;
+    function done() { btn.textContent = 'Link copied. Paste it in Chrome'; }
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = target; document.body.appendChild(t);
+      t.select(); try { document.execCommand('copy'); done(); } catch (err) {} document.body.removeChild(t);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(target).then(done, fallback);
+    else fallback();
+  });
+
+  function leave(href) {
+    if (inTikTok && isAndroid) {
+      // No package named, so Android uses the phone's default browser.
+      var intent = 'intent://' + href.replace(/^https:\/\//, '') +
+        '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+      log('asking Android to open ' + href + ' in the default browser');
+      if (!debug && !preview) window.location.href = intent;
+      setTimeout(function () {
+        if (document.visibilityState === 'visible') { log('still here, showing help sheet'); sheet.classList.add('show'); }
+      }, 1500);
+      return;
+    }
+    if (debug) { log('would open ' + href); return; }
+    window.location.href = href;
+  }
 
   document.querySelectorAll('.js-cta').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       var href = this.href;
-      if (!window.ttq) return; // no pixel: just follow the link
       e.preventDefault();
       try {
-        ttq.track('ClickButton', { content_name: 'Get a number', content_type: 'product' });
-        log('ClickButton sent');
+        if (window.ttq) { ttq.track('ClickButton', { content_name: 'Get a number', content_type: 'product' }); log('ClickButton sent'); }
       } catch (err) { log('error: ' + err.message); }
       // A very short pause so the tap gets sent before the page changes.
-      setTimeout(function () {
-        if (debug) { log('would open ' + href); return; }
-        window.location.href = href;
-      }, 300);
+      setTimeout(function () { leave(href); }, 300);
     });
   });
 </script>
