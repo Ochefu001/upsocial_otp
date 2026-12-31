@@ -11,6 +11,24 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Kalam:wght@700&display=swap" rel="stylesheet">
 
+<!-- Meta Pixel: Up Socials Facebook page (Kami Ipigansi) -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1213939441122100');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1213939441122100&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
+
 
 <style>
   :root {
@@ -200,7 +218,7 @@
 </div>
 
 <script>
-  // Every tap opens Upsocial's sign-up straight away (?start=number opens the Sign up screen).
+  // Every tap sends the Meta Pixel Lead event, then opens Upsocial's sign-up (?start=number opens the Sign up screen).
   // Android inside Facebook or Instagram's built-in browser: asks Android to open the
   // sign-up in the phone's default browser, because Google sign-up does not work inside
   // Facebook. If the phone stays on this page, a sheet shows how to open it in the browser.
@@ -222,7 +240,7 @@
       document.body.appendChild(dbg); }
     dbg.innerHTML += msg + '<br>';
   }
-  log('Facebook: ' + inFacebook + ', Android: ' + isAndroid);
+  log('Facebook: ' + inFacebook + ', Android: ' + isAndroid + ', Pixel: ' + (window.fbq ? 'on' : 'off'));
 
   sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.classList.remove('show'); });
   document.getElementById('copyLink').addEventListener('click', function () {
@@ -253,8 +271,13 @@
 
   document.querySelectorAll('.js-cta').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
+      var href = this.href, label = (this.textContent || '').trim();
       e.preventDefault();
-      leave(this.href);
+      try {
+        if (window.fbq) { fbq('track', 'Lead', { content_name: label }); log('Lead sent: ' + label); }
+      } catch (err) { log('error: ' + err.message); }
+      // A very short pause so the tap gets sent before the page changes.
+      setTimeout(function () { leave(href); }, 300);
     });
   });
 </script>
